@@ -22,17 +22,28 @@ jobs:
 
       - name: Unpack project
         run: |
+          ZIP=$(ls *.zip | head -n1)
+          echo "Using zip: $ZIP"
           rm -rf src
           mkdir src
-          unzip -q nibras.zip -d src
-          ls -la src
+          unzip -q "$ZIP" -d src
+          SETTINGS=$(find src -name settings.gradle | head -n1)
+          if [ -z "$SETTINGS" ]; then echo "ERROR: no settings.gradle inside $ZIP (wrong zip?)"; ls -R src | head -50; exit 1; fi
+          dirname "$SETTINGS" > root.txt
+          echo "Project root: $(cat root.txt)"
 
       - name: Build APK
-        working-directory: src
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+        run: |
+          cd "$(cat root.txt)"
+          gradle :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          cp "$(cat root.txt)/app/build/outputs/apk/debug/app-debug.apk" out/Nibras.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Nibras-apk
-          path: src/app/build/outputs/apk/debug/app-debug.apk
+          path: out/Nibras.apk
